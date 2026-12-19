@@ -1,38 +1,42 @@
 package cl.ufro.biblioteca.catalogo;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 /**
- * Catálogo de libros de la biblioteca, cargado desde {@code libros.csv}.
+ * Catálogo de libros de la biblioteca, cargado una sola vez desde
+ * {@code src/main/resources/libros.csv} (columnas {@code codigo,titulo}).
  */
 @Component
 public class CatalogoLibros {
 
-    private final Set<String> codigos = new HashSet<>();
+    private static final String ARCHIVO = "libros.csv";
+
+    private final Set<String> codigos;
 
     public CatalogoLibros() {
-        try (InputStream in = getClass().getResourceAsStream("/libros.csv");
-             BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-            reader.readLine();
-            String linea;
-            while ((linea = reader.readLine()) != null) {
-                if (!linea.isBlank()) {
-                    codigos.add(linea.split(",")[0]);
-                }
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException("No se pudo leer libros.csv", e);
-        }
+        this.codigos = leerCodigos(new ClassPathResource(ARCHIVO));
     }
 
     public boolean existe(String codigo) {
         return codigos.contains(codigo);
+    }
+
+    private static Set<String> leerCodigos(ClassPathResource archivo) {
+        try {
+            return archivo.getContentAsString(StandardCharsets.UTF_8)
+                .lines()
+                .skip(1) // encabezado
+                .filter(linea -> !linea.isBlank())
+                .map(linea -> linea.split(",", 2)[0].strip())
+                .collect(Collectors.toUnmodifiableSet());
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer el catálogo " + ARCHIVO, e);
+        }
     }
 }
