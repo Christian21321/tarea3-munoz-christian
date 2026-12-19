@@ -10,4 +10,14 @@ import java.util.List;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record RespuestaValidacion(boolean valido, String mensaje, List<ErrorValidacion> errores, String timestamp) {
+
+    static final String MENSAJE_EXITO = "Préstamo validado correctamente";
+
+    static RespuestaValidacion exitosa(String timestamp) {
+        return new RespuestaValidacion(true, MENSAJE_EXITO, null, timestamp);
+    }
+
+    static RespuestaValidacion fallida(List<ErrorValidacion> errores, String timestamp) {
+        return new RespuestaValidacion(false, null, errores, timestamp);
+    }
 }
