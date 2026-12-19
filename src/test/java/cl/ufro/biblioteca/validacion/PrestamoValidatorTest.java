@@ -42,7 +42,8 @@ class PrestamoValidatorTest {
     }
 
     private void assertErrores(String cadena, ErrorValidacion... esperados) {
-        assertEquals(List.of(esperados), validator.validar(cadena).errores());
+        assertEquals(List.of(esperados), validator.validar(cadena).errores(),
+            () -> "Errores inesperados para la cadena: " + cadena);
     }
 
     private void assertUnicoError(String cadena, String campo, String mensaje) {

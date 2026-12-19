@@ -16,6 +16,8 @@ import org.springframework.stereotype.Component;
 public class CatalogoLibros {
 
     private static final String ARCHIVO = "libros.csv";
+    /** Cada línea se separa en dos partes: el código y el resto (título). */
+    private static final int PARTES_POR_LINEA = 2;
 
     private final Set<String> codigos;
 
@@ -33,7 +35,7 @@ public class CatalogoLibros {
                 .lines()
                 .skip(1) // encabezado
                 .filter(linea -> !linea.isBlank())
-                .map(linea -> linea.split(",", 2)[0].strip())
+                .map(linea -> linea.split(",", PARTES_POR_LINEA)[0].strip())
                 .collect(Collectors.toUnmodifiableSet());
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer el catálogo " + ARCHIVO, e);
