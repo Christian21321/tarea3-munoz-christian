@@ -50,7 +50,7 @@ class PrestamoValidatorTest {
 
     @Nested
     @DisplayName("Cadena de la solicitud")
-    class Cadena {
+    class EstructuraCadena {
 
         private static final String MENSAJE = "La cadena debe contener exactamente 5 campos";
 
@@ -79,7 +79,7 @@ class PrestamoValidatorTest {
 
     @Nested
     @DisplayName("Regla 1: codigo_libro")
-    class CodigoLibro {
+    class ReglaCodigoLibro {
 
         @ParameterizedTest
         @ValueSource(strings = {"INF-0001", "INF-0042", "MAT-0107", "FIS-0230", "QUI-0015", "HIS-0500"})
@@ -99,6 +99,52 @@ class PrestamoValidatorTest {
         void codigoQueNoEstaEnElCatalogoEsInvalido(String codigo) {
             assertUnicoError(solicitud(codigo, "20.345.678-6", "estudiante", "2026-11-10", "2026-11-17"),
                 "codigo_libro", "Código no encontrado en el catálogo");
+        }
+    }
+
+    @Nested
+    @DisplayName("Regla 2: rut_usuario")
+    class ReglaRutUsuario {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"20.345.678-6", "16.543.210-K", "19.876.543-0", "12.345.678-5"})
+        void rutConDigitoVerificadorCorrectoEsValido(String rut) {
+            assertValida(solicitud("INF-0042", rut, "estudiante", "2026-11-10", "2026-11-17"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "20345678-6", "20.345.678-k", "20.345.6786", "2.345.678-6", "20.345.678-",
+            "20.345.678-66", "AB.CDE.FGH-1", "20.345.678 6", ""
+        })
+        void rutConFormatoIncorrectoEsInvalido(String rut) {
+            assertUnicoError(solicitud("INF-0042", rut, "estudiante", "2026-11-10", "2026-11-17"),
+                "rut_usuario", "Formato de RUT no válido");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"20.345.678-5", "16.543.210-1", "19.876.543-K", "12.345.678-0"})
+        void rutConDigitoVerificadorIncorrectoEsInvalido(String rut) {
+            assertUnicoError(solicitud("INF-0042", rut, "estudiante", "2026-11-10", "2026-11-17"),
+                "rut_usuario", "Dígito verificador incorrecto");
+        }
+    }
+
+    @Nested
+    @DisplayName("Regla 3: tipo_usuario")
+    class ReglaTipoUsuario {
+
+        @ParameterizedTest
+        @ValueSource(strings = {"estudiante", "docente", "funcionario"})
+        void tipoAceptadoEsValido(String tipo) {
+            assertValida(solicitud("INF-0042", "20.345.678-6", tipo, "2026-11-10", "2026-11-17"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"Estudiante", "DOCENTE", "alumno", "administrativo", " docente", ""})
+        void tipoNoAceptadoEsInvalido(String tipo) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", tipo, "2026-11-10", "2026-11-17"),
+                "tipo_usuario", "Tipo de usuario no válido");
         }
     }
 }
