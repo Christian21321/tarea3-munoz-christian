@@ -2,6 +2,9 @@ package cl.ufro.biblioteca.validacion;
 
 import cl.ufro.biblioteca.catalogo.CatalogoLibros;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -54,6 +57,47 @@ public class PrestamoValidator {
 
         if (!campos[2].equals("estudiante") && !campos[2].equals("docente") && !campos[2].equals("funcionario")) {
             errores.add(new ErrorValidacion("tipo_usuario", "Tipo de usuario no válido"));
+        }
+        boolean tipoValido = errores.isEmpty() || !errores.get(errores.size() - 1).campo().equals("tipo_usuario");
+
+        LocalDate prestamo = null;
+        if (campos[3].matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            try {
+                prestamo = LocalDate.parse(campos[3]);
+            } catch (DateTimeParseException e) {
+                prestamo = null;
+            }
+        }
+        if (prestamo == null) {
+            errores.add(new ErrorValidacion("fecha_prestamo", "Formato de fecha no válido"));
+        } else if (prestamo.isAfter(LocalDate.now(reloj))) {
+            errores.add(new ErrorValidacion("fecha_prestamo",
+                "La fecha de préstamo no puede ser posterior a la fecha actual"));
+            prestamo = null;
+        }
+
+        LocalDate devolucion = null;
+        if (campos[4].matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
+            try {
+                devolucion = LocalDate.parse(campos[4]);
+            } catch (DateTimeParseException e) {
+                devolucion = null;
+            }
+        }
+        if (devolucion == null) {
+            errores.add(new ErrorValidacion("fecha_devolucion", "Formato de fecha no válido"));
+        } else if (prestamo != null && tipoValido) {
+            if (!devolucion.isAfter(prestamo)) {
+                errores.add(new ErrorValidacion("fecha_devolucion",
+                    "La fecha de devolución debe ser posterior a la fecha de préstamo"));
+            } else {
+                long dias = ChronoUnit.DAYS.between(prestamo, devolucion);
+                int maximo = campos[2].equals("estudiante") ? 7 : campos[2].equals("funcionario") ? 10 : 14;
+                if (dias > maximo) {
+                    errores.add(new ErrorValidacion("fecha_devolucion",
+                        "El plazo excede el máximo permitido para el tipo de usuario"));
+                }
+            }
         }
 
         return new ResultadoValidacion(errores);
