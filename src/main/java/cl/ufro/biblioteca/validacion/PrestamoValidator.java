@@ -55,10 +55,10 @@ public class PrestamoValidator {
             }
         }
 
-        if (!campos[2].equals("estudiante") && !campos[2].equals("docente") && !campos[2].equals("funcionario")) {
+        TipoUsuario tipo = TipoUsuario.desdeValor(campos[2]).orElse(null);
+        if (tipo == null) {
             errores.add(new ErrorValidacion("tipo_usuario", "Tipo de usuario no válido"));
         }
-        boolean tipoValido = errores.isEmpty() || !errores.get(errores.size() - 1).campo().equals("tipo_usuario");
 
         LocalDate prestamo = null;
         if (campos[3].matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
@@ -86,14 +86,13 @@ public class PrestamoValidator {
         }
         if (devolucion == null) {
             errores.add(new ErrorValidacion("fecha_devolucion", "Formato de fecha no válido"));
-        } else if (prestamo != null && tipoValido) {
+        } else if (prestamo != null && tipo != null) {
             if (!devolucion.isAfter(prestamo)) {
                 errores.add(new ErrorValidacion("fecha_devolucion",
                     "La fecha de devolución debe ser posterior a la fecha de préstamo"));
             } else {
                 long dias = ChronoUnit.DAYS.between(prestamo, devolucion);
-                int maximo = campos[2].equals("estudiante") ? 7 : campos[2].equals("funcionario") ? 10 : 14;
-                if (dias > maximo) {
+                if (dias > tipo.plazoMaximoDias()) {
                     errores.add(new ErrorValidacion("fecha_devolucion",
                         "El plazo excede el máximo permitido para el tipo de usuario"));
                 }
