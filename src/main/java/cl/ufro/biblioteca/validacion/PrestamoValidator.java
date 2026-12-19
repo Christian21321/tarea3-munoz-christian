@@ -22,6 +22,12 @@ import org.springframework.stereotype.Component;
 public class PrestamoValidator {
 
     private static final int CANTIDAD_CAMPOS = 5;
+    // Posición de cada campo dentro de la cadena
+    private static final int POS_CODIGO_LIBRO = 0;
+    private static final int POS_RUT_USUARIO = 1;
+    private static final int POS_TIPO_USUARIO = 2;
+    private static final int POS_FECHA_PRESTAMO = 3;
+    private static final int POS_FECHA_DEVOLUCION = 4;
     private static final Pattern FORMATO_CODIGO = Pattern.compile("[A-Z]{3}-\\d{4}");
     private static final Pattern FORMATO_FECHA = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
@@ -40,18 +46,18 @@ public class PrestamoValidator {
         }
 
         List<ErrorValidacion> errores = new ArrayList<>();
-        validarCodigoLibro(campos[0])
+        validarCodigoLibro(campos[POS_CODIGO_LIBRO])
             .ifPresent(mensaje -> errores.add(new ErrorValidacion(CampoSolicitud.CODIGO_LIBRO, mensaje)));
-        validarRut(campos[1])
+        validarRut(campos[POS_RUT_USUARIO])
             .ifPresent(mensaje -> errores.add(new ErrorValidacion(CampoSolicitud.RUT_USUARIO, mensaje)));
 
-        Optional<TipoUsuario> tipo = TipoUsuario.desdeValor(campos[2]);
+        Optional<TipoUsuario> tipo = TipoUsuario.desdeValor(campos[POS_TIPO_USUARIO]);
         if (tipo.isEmpty()) {
             errores.add(new ErrorValidacion(CampoSolicitud.TIPO_USUARIO, MensajesError.TIPO_USUARIO));
         }
 
         LocalDate hoy = LocalDate.now(reloj);
-        Optional<LocalDate> prestamo = parsearFecha(campos[3]);
+        Optional<LocalDate> prestamo = parsearFecha(campos[POS_FECHA_PRESTAMO]);
         if (prestamo.isEmpty()) {
             errores.add(new ErrorValidacion(CampoSolicitud.FECHA_PRESTAMO, MensajesError.FORMATO_FECHA));
         } else if (prestamo.get().isAfter(hoy)) {
@@ -59,7 +65,7 @@ public class PrestamoValidator {
         }
         Optional<LocalDate> prestamoValido = prestamo.filter(fecha -> !fecha.isAfter(hoy));
 
-        Optional<LocalDate> devolucion = parsearFecha(campos[4]);
+        Optional<LocalDate> devolucion = parsearFecha(campos[POS_FECHA_DEVOLUCION]);
         if (devolucion.isEmpty()) {
             errores.add(new ErrorValidacion(CampoSolicitud.FECHA_DEVOLUCION, MensajesError.FORMATO_FECHA));
         } else if (prestamoValido.isPresent() && tipo.isPresent()) {
