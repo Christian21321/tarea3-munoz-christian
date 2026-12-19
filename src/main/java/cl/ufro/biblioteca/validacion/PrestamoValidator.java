@@ -38,21 +38,10 @@ public class PrestamoValidator {
             errores.add(new ErrorValidacion("codigo_libro", "Código no encontrado en el catálogo"));
         }
 
-        if (!campos[1].matches("[0-9]{2}\\.[0-9]{3}\\.[0-9]{3}-[0-9K]")) {
+        if (!Rut.tieneFormatoValido(campos[1])) {
             errores.add(new ErrorValidacion("rut_usuario", "Formato de RUT no válido"));
-        } else {
-            String numero = campos[1].substring(0, 10).replace(".", "");
-            int suma = 0;
-            int multiplicador = 2;
-            for (int i = numero.length() - 1; i >= 0; i--) {
-                suma += (numero.charAt(i) - '0') * multiplicador;
-                multiplicador = multiplicador == 7 ? 2 : multiplicador + 1;
-            }
-            int resto = 11 - suma % 11;
-            char dv = resto == 11 ? '0' : resto == 10 ? 'K' : (char) ('0' + resto);
-            if (campos[1].charAt(11) != dv) {
-                errores.add(new ErrorValidacion("rut_usuario", "Dígito verificador incorrecto"));
-            }
+        } else if (!Rut.tieneDigitoVerificadorValido(campos[1])) {
+            errores.add(new ErrorValidacion("rut_usuario", "Dígito verificador incorrecto"));
         }
 
         TipoUsuario tipo = TipoUsuario.desdeValor(campos[2]).orElse(null);
