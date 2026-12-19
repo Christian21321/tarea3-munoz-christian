@@ -13,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class PrestamoValidatorTest {
@@ -145,6 +146,142 @@ class PrestamoValidatorTest {
         void tipoNoAceptadoEsInvalido(String tipo) {
             assertUnicoError(solicitud("INF-0042", "20.345.678-6", tipo, "2026-11-10", "2026-11-17"),
                 "tipo_usuario", "Tipo de usuario no válido");
+        }
+    }
+
+    @Nested
+    @DisplayName("Regla 4: fecha_prestamo")
+    class ReglaFechaPrestamo {
+
+        @ParameterizedTest
+        @CsvSource({
+            "2026-12-20, 2026-12-27",   // hoy
+            "2026-11-10, 2026-11-17",   // fecha pasada
+            "2024-02-29, 2024-03-07"    // 29 de febrero de un año bisiesto
+        })
+        void fechaExistenteYNoPosteriorAHoyEsValida(String prestamo, String devolucion) {
+            assertValida(solicitud("INF-0042", "20.345.678-6", "estudiante", prestamo, devolucion));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {
+            "2026-02-30", "2025-02-29", "2026-13-01", "2026-11-31", "2026-00-10",
+            "10-11-2026", "2026/11/10", "2026-1-10", "20261110", "+2026-11-10", ""
+        })
+        void fechaConFormatoIncorrectoOInexistenteEsInvalida(String prestamo) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", prestamo, "2026-11-17"),
+                "fecha_prestamo", "Formato de fecha no válido");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-12-21", "2027-01-05"})
+        void fechaPosteriorAHoyEsInvalida(String prestamo) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", prestamo, "2027-01-06"),
+                "fecha_prestamo", "La fecha de préstamo no puede ser posterior a la fecha actual");
+        }
+    }
+
+    @Nested
+    @DisplayName("Regla 5: fecha_devolucion")
+    class ReglaFechaDevolucion {
+
+        private static final String POSTERIOR = "La fecha de devolución debe ser posterior a la fecha de préstamo";
+        private static final String PLAZO = "El plazo excede el máximo permitido para el tipo de usuario";
+
+        @Test
+        void fechaPosteriorAlPrestamoEsValida() {
+            assertValida(solicitud("INF-0042", "20.345.678-6", "estudiante", "2026-11-10", "2026-11-11"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-11-31", "2026-02-30", "17-11-2026", "2026-11-17T00:00", ""})
+        void fechaConFormatoIncorrectoOInexistenteEsInvalida(String devolucion) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", "2026-11-10", devolucion),
+                "fecha_devolucion", "Formato de fecha no válido");
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"2026-11-10", "2026-11-09", "2025-11-17"})
+        void fechaIgualOAnteriorAlPrestamoEsInvalida(String devolucion) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", "2026-11-10", devolucion),
+                "fecha_devolucion", POSTERIOR);
+        }
+
+        @ParameterizedTest(name = "{0}: {1} días está dentro del plazo")
+        @CsvSource({
+            "estudiante, 7, 2026-11-17",
+            "funcionario, 10, 2026-11-20",
+            "docente, 14, 2026-11-24"
+        })
+        void plazoMaximoDelTipoDeUsuarioEsValido(String tipo, int dias, String devolucion) {
+            assertValida(solicitud("INF-0042", "20.345.678-6", tipo, "2026-11-10", devolucion));
+        }
+
+        @ParameterizedTest(name = "{0}: {1} días excede el plazo")
+        @CsvSource({
+            "estudiante, 8, 2026-11-18",
+            "funcionario, 11, 2026-11-21",
+            "docente, 15, 2026-11-25",
+            "estudiante, 51, 2026-12-31"
+        })
+        void plazoExcedidoEsInvalido(String tipo, int dias, String devolucion) {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", tipo, "2026-11-10", devolucion),
+                "fecha_devolucion", PLAZO);
+        }
+
+        @Test
+        void plazoSeCalculaEnDiasCorridosEntreMeses() {
+            assertValida(solicitud("INF-0042", "20.345.678-6", "docente", "2026-02-20", "2026-03-06"));
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "docente", "2026-02-20", "2026-03-07"),
+                "fecha_devolucion", PLAZO);
+        }
+
+        @Test
+        void siFechaPrestamoTieneFormatoInvalidoSoloSeValidaElFormato() {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", "2026-02-30", "2026-01-01"),
+                "fecha_prestamo", "Formato de fecha no válido");
+        }
+
+        @Test
+        void siFechaPrestamoEsPosteriorAHoySoloSeValidaElFormato() {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "estudiante", "2027-01-10", "2027-01-05"),
+                "fecha_prestamo", "La fecha de préstamo no puede ser posterior a la fecha actual");
+        }
+
+        @Test
+        void siTipoUsuarioEsInvalidoSoloSeValidaElFormato() {
+            assertUnicoError(solicitud("INF-0042", "20.345.678-6", "alumno", "2026-11-01", "2026-12-15"),
+                "tipo_usuario", "Tipo de usuario no válido");
+        }
+
+        @Test
+        void conFechaPrestamoInvalidaIgualSeReportaElFormatoDeLaDevolucion() {
+            assertErrores(solicitud("INF-0042", "20.345.678-6", "estudiante", "2026-02-30", "2026-02-31"),
+                new ErrorValidacion("fecha_prestamo", "Formato de fecha no válido"),
+                new ErrorValidacion("fecha_devolucion", "Formato de fecha no válido"));
+        }
+    }
+
+    @Nested
+    @DisplayName("Solicitudes con varios errores")
+    class VariosErrores {
+
+        @Test
+        void seReportanLosErroresEnElOrdenDeLaCadena() {
+            assertErrores("INF-0042,20.345.678-5,estudiante,2026-11-10,2026-11-20",
+                new ErrorValidacion("rut_usuario", "Dígito verificador incorrecto"),
+                new ErrorValidacion("fecha_devolucion",
+                    "El plazo excede el máximo permitido para el tipo de usuario"));
+        }
+
+        @Test
+        void cadaCampoReportaSoloSuPrimerError() {
+            assertErrores("inf-9999,20345678-5,alumno,2026-02-30,2026-02-31",
+                new ErrorValidacion("codigo_libro", "Formato de código no válido"),
+                new ErrorValidacion("rut_usuario", "Formato de RUT no válido"),
+                new ErrorValidacion("tipo_usuario", "Tipo de usuario no válido"),
+                new ErrorValidacion("fecha_prestamo", "Formato de fecha no válido"),
+                new ErrorValidacion("fecha_devolucion", "Formato de fecha no válido"));
         }
     }
 }
