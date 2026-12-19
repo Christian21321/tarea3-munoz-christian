@@ -1,5 +1,6 @@
 package cl.ufro.biblioteca.web;
 
+import cl.ufro.biblioteca.validacion.CampoSolicitud;
 import cl.ufro.biblioteca.validacion.PrestamoValidator;
 import cl.ufro.biblioteca.validacion.ResultadoValidacion;
 import java.time.Clock;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/prestamos")
 public class PrestamoController {
 
+    static final String MENSAJE_EXITO = "Préstamo validado correctamente";
+
     private final PrestamoValidator validator;
     private final Clock reloj;
 
@@ -28,9 +31,9 @@ public class PrestamoController {
         ResultadoValidacion resultado = validator.validar(solicitud.cadena());
         String timestamp = Instant.now(reloj).truncatedTo(ChronoUnit.SECONDS).toString();
         if (resultado.esValido()) {
-            return ResponseEntity.ok(new RespuestaValidacion(true, "Préstamo validado correctamente", null, timestamp));
+            return ResponseEntity.ok(new RespuestaValidacion(true, MENSAJE_EXITO, null, timestamp));
         }
-        if (resultado.errores().get(0).campo().equals("cadena")) {
+        if (resultado.errores().get(0).campo().equals(CampoSolicitud.CADENA)) {
             return ResponseEntity.badRequest().body(new RespuestaValidacion(false, null, resultado.errores(), timestamp));
         }
         return ResponseEntity.ok(new RespuestaValidacion(false, null, resultado.errores(), timestamp));
