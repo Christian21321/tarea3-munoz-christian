@@ -45,9 +45,9 @@ final class Rut {
         int multiplicador = MULTIPLICADOR_INICIAL;
         for (int i = cuerpo.length() - 1; i >= 0; i--) {
             suma += Character.getNumericValue(cuerpo.charAt(i)) * multiplicador;
-            multiplicador = multiplicador == MULTIPLICADOR_MAXIMO ? MULTIPLICADOR_INICIAL : multiplicador + 1;
+            multiplicador = (multiplicador == MULTIPLICADOR_MAXIMO) ? MULTIPLICADOR_INICIAL : (multiplicador + 1);
         }
-        int resultado = MODULO - suma % MODULO;
+        int resultado = MODULO - (suma % MODULO);
         if (resultado == RESULTADO_CERO) {
             return '0';
         }
